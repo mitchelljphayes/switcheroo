@@ -59,6 +59,8 @@ impl KeyCode {
     pub const RETURN: KeyCode = KeyCode(0x24);
     pub const DELETE: KeyCode = KeyCode(0x33);
     pub const FORWARD_DELETE: KeyCode = KeyCode(0x75);
+    pub const HOME: KeyCode = KeyCode(0x73);
+    pub const END: KeyCode = KeyCode(0x77);
 
     // Function keys
     pub const F1: KeyCode = KeyCode(0x7A);
@@ -73,6 +75,36 @@ impl KeyCode {
     pub const F10: KeyCode = KeyCode(0x6D);
     pub const F11: KeyCode = KeyCode(0x67);
     pub const F12: KeyCode = KeyCode(0x6F);
+    pub const F13: KeyCode = KeyCode(0x69);
+    pub const F14: KeyCode = KeyCode(0x6B);
+    pub const F15: KeyCode = KeyCode(0x71);
+    pub const F16: KeyCode = KeyCode(0x6A);
+    pub const F17: KeyCode = KeyCode(0x40);
+    pub const F18: KeyCode = KeyCode(0x4F);
+
+    pub fn is_function_key(self) -> bool {
+        matches!(
+            self,
+            Self::F1
+                | Self::F2
+                | Self::F3
+                | Self::F4
+                | Self::F5
+                | Self::F6
+                | Self::F7
+                | Self::F8
+                | Self::F9
+                | Self::F10
+                | Self::F11
+                | Self::F12
+                | Self::F13
+                | Self::F14
+                | Self::F15
+                | Self::F16
+                | Self::F17
+                | Self::F18
+        )
+    }
 }
 
 impl fmt::Display for KeyCode {
@@ -123,6 +155,8 @@ impl fmt::Display for KeyCode {
             Self::RETURN => "return",
             Self::DELETE => "delete",
             Self::FORWARD_DELETE => "forward_delete",
+            Self::HOME => "home",
+            Self::END => "end",
             Self::F1 => "f1",
             Self::F2 => "f2",
             Self::F3 => "f3",
@@ -135,6 +169,12 @@ impl fmt::Display for KeyCode {
             Self::F10 => "f10",
             Self::F11 => "f11",
             Self::F12 => "f12",
+            Self::F13 => "f13",
+            Self::F14 => "f14",
+            Self::F15 => "f15",
+            Self::F16 => "f16",
+            Self::F17 => "f17",
+            Self::F18 => "f18",
             _ => return write!(f, "0x{:02X}", self.0),
         };
         write!(f, "{name}")
@@ -191,6 +231,8 @@ impl FromStr for KeyCode {
             "return" | "enter" => Ok(Self::RETURN),
             "delete" | "backspace" => Ok(Self::DELETE),
             "forward_delete" => Ok(Self::FORWARD_DELETE),
+            "home" => Ok(Self::HOME),
+            "end" => Ok(Self::END),
             "f1" => Ok(Self::F1),
             "f2" => Ok(Self::F2),
             "f3" => Ok(Self::F3),
@@ -203,6 +245,12 @@ impl FromStr for KeyCode {
             "f10" => Ok(Self::F10),
             "f11" => Ok(Self::F11),
             "f12" => Ok(Self::F12),
+            "f13" => Ok(Self::F13),
+            "f14" => Ok(Self::F14),
+            "f15" => Ok(Self::F15),
+            "f16" => Ok(Self::F16),
+            "f17" => Ok(Self::F17),
+            "f18" => Ok(Self::F18),
             _ => Err(format!("Unknown key: {name}")),
         }
     }
@@ -258,6 +306,8 @@ pub fn hid_usage_id(name: &str) -> Option<u64> {
         "return" | "enter" => 0x28,
         "delete" | "backspace" => 0x2A,
         "forward_delete" => 0x4C,
+        "home" => 0x4A,
+        "end" => 0x4D,
         "caps_lock" | "capslock" | "caps" => 0x39,
         "left_shift" | "lshift" => 0xE1,
         "right_shift" | "rshift" => 0xE5,
@@ -283,6 +333,12 @@ pub fn hid_usage_id(name: &str) -> Option<u64> {
         "f10" => 0x43,
         "f11" => 0x44,
         "f12" => 0x45,
+        "f13" => 0x68,
+        "f14" => 0x69,
+        "f15" => 0x6A,
+        "f16" => 0x6B,
+        "f17" => 0x6C,
+        "f18" => 0x6D,
         _ => return None,
     };
     Some(base | id)
