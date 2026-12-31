@@ -241,13 +241,37 @@ Tap a key for one action, hold it for another.
 
 ### `[[conditional_remap]]`
 
-Remap a key when a modifier is held. The modifier is stripped from the output event.
+Remap a key while a modifier is held. Switcheroo removes only the modifier that triggered the rule and preserves
+other held modifiers. Key repeats and key-up events still use the mapped key if you release the modifier first.
 
 | Field | Values |
 |-------|--------|
 | `modifier` | `ctrl`, `shift`, `option`/`alt`, `cmd`/`command` |
 | `from` | Any key name (see below) |
 | `to` | Any key name (see below) |
+
+For example, map Ctrl+A to Home and Ctrl+E to End:
+
+```toml
+[[conditional_remap]]
+modifier = "ctrl"
+from = "a"
+to = "home"
+
+[[conditional_remap]]
+modifier = "ctrl"
+from = "e"
+to = "end"
+```
+
+Switcheroo sets the macOS Fn flag on remapped Home and End events. With only these two rules, Ctrl+C is unchanged.
+
+| Input | Output |
+|-------|--------|
+| Ctrl+A | Fn+Home |
+| Ctrl+E | Fn+End |
+| Ctrl+Shift+A | Fn+Shift+Home |
+| Ctrl+Shift+E | Fn+Shift+End |
 
 ### `[[chord]]`
 
@@ -264,8 +288,8 @@ Emit a key when multiple keys are pressed simultaneously.
 Letters: `a`-`z`  
 Arrows: `left_arrow`, `right_arrow`, `up_arrow`, `down_arrow`  
 Modifiers: `left_shift`, `right_shift`, `left_ctrl`, `right_ctrl`, `left_option`, `right_option`, `left_cmd`, `right_cmd`, `caps_lock`  
-Special: `escape`, `tab`, `space`, `return`, `delete`, `forward_delete`  
-Function: `f1`-`f12`
+Special: `escape`, `tab`, `space`, `return`, `delete`, `forward_delete`, `home`, `end`<br>
+Function: `f1`-`f18`
 
 ## How it works
 
