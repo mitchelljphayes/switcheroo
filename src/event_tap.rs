@@ -1,3 +1,4 @@
+use crate::config::Modifier;
 use crate::engine::{Action, Engine};
 use crate::keycode::{KeyCode, Modifiers};
 use crate::macos_ffi;
@@ -10,8 +11,26 @@ use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use log::{info, warn};
 use std::cell::RefCell;
 
-// `CGEvent` flag masks
-const K_CG_EVENT_FLAG_MASK_CONTROL: u64 = 0x40000;
+fn replacement_flags(
+    mut flags: CGEventFlags,
+    key: KeyCode,
+    strip: Option<Modifier>,
+) -> CGEventFlags {
+    // 同时移除 macOS 的左右修饰键标志，保留其他按键的状态。
+    let mask = match strip {
+        Some(Modifier::Ctrl) => CGEventFlags::CGEventFlagControl.bits() | 0x2001,
+        Some(Modifier::Shift) => CGEventFlags::CGEventFlagShift.bits() | 0x0006,
+        Some(Modifier::Option) => CGEventFlags::CGEventFlagAlternate.bits() | 0x0060,
+        Some(Modifier::Cmd) => CGEventFlags::CGEventFlagCommand.bits() | 0x0018,
+        None => 0,
+    };
+    flags.remove(CGEventFlags::from_bits_retain(mask));
+
+    if matches!(key, KeyCode::HOME | KeyCode::END) {
+        flags.insert(CGEventFlags::CGEventFlagSecondaryFn);
+    }
+    flags
+}
 
 /// Post a synthetic key tap (keyDown + keyUp) for the given keycode.
 /// For `caps_lock`, uses `IOKit` to toggle the system caps lock state.
@@ -88,7 +107,7 @@ pub fn run(engine: Engine) -> Result<(), String> {
 
             let action = match event_type {
                 CGEventType::KeyDown => engine.on_key_down(keycode, modifiers),
-                CGEventType::KeyUp => engine.on_key_up(keycode, modifiers),
+                CGEventType::KeyUp => engine.on_key_up(keycode),
                 CGEventType::FlagsChanged => engine.on_flags_changed(keycode, modifiers),
                 _ => Action::Pass,
             };
@@ -96,28 +115,18 @@ pub fn run(engine: Engine) -> Result<(), String> {
             match action {
                 Action::Pass => Some(cg_event.clone()),
                 Action::Suppress => None,
-                Action::Replace(new_keycode) => {
+                Action::Replace(new_keycode) | Action::ConditionalReplace(new_keycode, _) => {
                     let event = cg_event.clone();
                     event.set_integer_value_field(
                         EventField::KEYBOARD_EVENT_KEYCODE,
                         i64::from(new_keycode.0),
                     );
 
-                    // For conditional remaps (Ctrl+HJKL → arrows), strip the ctrl modifier
-                    // so the app receives a clean arrow key event
-                    if modifiers.ctrl
-                        && matches!(
-                            new_keycode,
-                            KeyCode::LEFT_ARROW
-                                | KeyCode::RIGHT_ARROW
-                                | KeyCode::UP_ARROW
-                                | KeyCode::DOWN_ARROW
-                        )
-                    {
-                        let new_flags =
-                            CGEventFlags::from_bits_truncate(flags & !K_CG_EVENT_FLAG_MASK_CONTROL);
-                        event.set_flags(new_flags);
-                    }
+                    let strip = match action {
+                        Action::ConditionalReplace(_, modifier) => Some(modifier),
+                        _ => None,
+                    };
+                    event.set_flags(replacement_flags(cg_event.get_flags(), new_keycode, strip));
 
                     Some(event)
                 }
@@ -156,4 +165,23 @@ pub fn run(engine: Engine) -> Result<(), String> {
     CFRunLoop::run_current();
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn navigation_preserves_shift_and_adds_fn() {
+        let shift = CGEventFlags::CGEventFlagShift;
+        let input =
+            shift | CGEventFlags::CGEventFlagControl | CGEventFlags::from_bits_retain(0x2001);
+        for key in [KeyCode::HOME, KeyCode::END] {
+            assert_eq!(
+                replacement_flags(input, key, Some(Modifier::Ctrl)),
+                shift | CGEventFlags::CGEventFlagSecondaryFn
+            );
+        }
+        assert_eq!(replacement_flags(input, KeyCode::LEFT_ARROW, None), input);
+    }
 }

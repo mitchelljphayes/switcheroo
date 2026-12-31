@@ -1,10 +1,12 @@
-use crate::config::Config;
+use crate::config::{Config, Modifier};
 use crate::keycode::{KeyCode, Modifiers};
+use std::collections::HashMap;
 use std::time::Instant;
 
 /// The remap engine processes key events and decides what to do with them.
 pub struct Engine {
     config: Config,
+    active_remaps: HashMap<KeyCode, (KeyCode, Modifier)>,
     chord_state: ChordState,
     tap_hold_state: Vec<TapHoldState>,
 }
@@ -37,6 +39,7 @@ pub enum Action {
     Suppress,
     /// Suppress the original and emit a different key (with no modifiers forced)
     Replace(KeyCode),
+    ConditionalReplace(KeyCode, Modifier),
     /// Emit a synthetic key tap (down + up) after suppressing the original
     EmitTap(KeyCode),
 }
@@ -60,6 +63,7 @@ impl Engine {
             .collect();
         Engine {
             config,
+            active_remaps: HashMap::new(),
             chord_state,
             tap_hold_state,
         }
@@ -89,15 +93,15 @@ impl Engine {
     }
 
     /// Process a key-up event.
-    pub fn on_key_up(&mut self, keycode: KeyCode, modifiers: Modifiers) -> Action {
+    pub fn on_key_up(&mut self, keycode: KeyCode) -> Action {
         // Check simple remaps on key-up too
         if let Some(action) = self.check_remaps(keycode) {
             return action;
         }
 
         // If this key-up corresponds to a conditional remap, replace the key-up too
-        if let Some(action) = self.check_conditional_remaps_up(keycode, modifiers) {
-            return action;
+        if let Some((to, modifier)) = self.active_remaps.remove(&keycode) {
+            return Action::ConditionalReplace(to, modifier);
         }
 
         Action::Pass
@@ -181,23 +185,21 @@ impl Engine {
         None
     }
 
-    fn check_conditional_remaps(&self, keycode: KeyCode, modifiers: Modifiers) -> Option<Action> {
-        for remap in &self.config.conditional_remaps {
-            if keycode == remap.from && modifiers.is_active(remap.modifier) {
-                return Some(Action::Replace(remap.to));
-            }
-        }
-        None
-    }
-
-    fn check_conditional_remaps_up(
-        &self,
+    fn check_conditional_remaps(
+        &mut self,
         keycode: KeyCode,
         modifiers: Modifiers,
     ) -> Option<Action> {
+        // 修饰键可能先松开，连发和抬键仍需对应首次按下的目标键。
+        if let Some(&(to, modifier)) = self.active_remaps.get(&keycode) {
+            return Some(Action::ConditionalReplace(to, modifier));
+        }
+
         for remap in &self.config.conditional_remaps {
             if keycode == remap.from && modifiers.is_active(remap.modifier) {
-                return Some(Action::Replace(remap.to));
+                self.active_remaps
+                    .insert(keycode, (remap.to, remap.modifier));
+                return Some(Action::ConditionalReplace(remap.to, remap.modifier));
             }
         }
         None
@@ -307,7 +309,7 @@ mod tests {
             ..empty_config()
         };
         let mut engine = Engine::new(config);
-        let action = engine.on_key_up(KeyCode::A, no_modifiers());
+        let action = engine.on_key_up(KeyCode::A);
         assert!(
             matches!(action, Action::Replace(k) if k == KeyCode::B),
             "expected Replace(B) on key-up"
@@ -347,9 +349,43 @@ mod tests {
         let mut engine = Engine::new(config);
         let action = engine.on_key_down(KeyCode::H, ctrl_held());
         assert!(
-            matches!(action, Action::Replace(k) if k == KeyCode::LEFT_ARROW),
-            "expected Replace(LEFT_ARROW)"
+            matches!(
+                action,
+                Action::ConditionalReplace(KeyCode::LEFT_ARROW, Modifier::Ctrl)
+            ),
+            "expected ConditionalReplace(LEFT_ARROW, Ctrl)"
         );
+    }
+
+    #[test]
+    fn conditional_navigation_tracks_key_up_and_passes_ctrl_c() {
+        for (from, to) in [(KeyCode::A, KeyCode::HOME), (KeyCode::E, KeyCode::END)] {
+            let mut engine = Engine::new(Config {
+                conditional_remaps: vec![ConditionalRemap {
+                    modifier: Modifier::Ctrl,
+                    from,
+                    to,
+                }],
+                ..empty_config()
+            });
+            assert!(matches!(
+                engine.on_key_down(KeyCode::C, ctrl_held()),
+                Action::Pass
+            ));
+            assert!(matches!(engine.on_key_up(KeyCode::C), Action::Pass));
+
+            for action in [
+                engine.on_key_down(from, ctrl_held()),
+                engine.on_key_down(from, no_modifiers()),
+                engine.on_key_up(from),
+            ] {
+                assert!(matches!(action, Action::ConditionalReplace(k, Modifier::Ctrl) if k == to));
+            }
+            assert!(matches!(
+                engine.on_key_down(from, no_modifiers()),
+                Action::Pass
+            ));
+        }
     }
 
     #[test]
