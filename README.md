@@ -24,7 +24,7 @@ brew tap mitchelljphayes/switcheroo
 brew install switcheroo
 ```
 
-Do not start the service until you have configured it and granted Accessibility permission.
+Do not start the service until you have configured it and [granted Switcheroo access](#3-grant-switcheroo-access).
 
 #### 2. Create your config
 
@@ -41,7 +41,7 @@ open -e "$config"
 
 Review the mappings before starting the daemon: the sample changes keyboard behavior. See the [sample config](config.toml) and [config reference](#config-reference). An existing config is left untouched.
 
-#### 3. Grant Accessibility permission
+#### 3. Grant Switcheroo access
 
 1. Print the installed app path:
 
@@ -49,11 +49,18 @@ Review the mappings before starting the daemon: the sample changes keyboard beha
    echo "$(brew --prefix switcheroo)/Switcheroo.app"
    ```
 
-2. Open **System Settings → Privacy & Security → Accessibility**.
-3. Click **+**, use **⌘⇧G** to navigate to the printed path, and add `Switcheroo.app`.
-4. Enable its permission. Grant access to **Switcheroo**, not just Raycast.
+2. Open **System Settings → Privacy & Security**, then choose the pane for your macOS version:
 
-The locally built app is ad-hoc signed. After an upgrade or rebuild, you may need to remove and re-add its Accessibility entry if remapping stops working.
+   - **macOS 27.3 or later:** [System & App Protection Override](https://support.apple.com/en-us/149699).
+     The Accessibility pane is reserved for designated accessibility apps.
+   - **macOS 27.0–27.2:** Device Control and Data Access.
+   - **macOS 26 or earlier:** Accessibility.
+
+3. Click **+**, use **⌘⇧G** to navigate to the printed path, and add `Switcheroo.app`.
+4. Grant access to **Switcheroo** itself, not just Raycast or your terminal. On macOS 27.3 or later,
+   the full override lets the app control the system and other apps. Grant it only if you trust the build.
+
+The locally built app is ad-hoc signed. After an upgrade or rebuild, you may need to remove and re-add the app in the same pane if remapping stops working.
 
 #### 4. Start and check the service
 
@@ -100,11 +107,11 @@ brew upgrade switcheroo
 brew services restart switcheroo
 ```
 
-Recheck Accessibility permission if needed. Your active config is separate from Homebrew's installed files; upgrades do not replace it.
+Recheck [Switcheroo access](#3-grant-switcheroo-access) if needed. Your active config is separate from Homebrew's installed files; upgrades do not replace it.
 
 ## Troubleshooting
 
-- **Installed, but keys are unchanged:** check `brew services info switcheroo`, the active config path, and Accessibility permission for the Homebrew app path printed above.
+- **Installed, but keys are unchanged:** check `brew services info switcheroo`, the active config path, and [Switcheroo access](#3-grant-switcheroo-access) for the Homebrew app path printed above.
 - **Changed the TOML manually:** restart the service to load it. In the submitted Raycast extension, add/edit/delete actions attempt a restart after saving and report restart failures separately.
 - **Raycast says “Missing executable”:** this is an extension build/import error, not necessarily a missing daemon. Rebuild the local extension using its [local-install instructions](raycast-extension/README.md#local-install-before-store-approval).
 - **Two sets of Raycast commands:** stop extra `npm run dev` watchers and check for duplicate local extension registrations before removing anything.
@@ -165,13 +172,13 @@ The standalone installer:
 - Migrate the old `com.local.switcheroo` label safely (only if its plist points at Switcheroo)
 - Verify the agent is registered after bootstrap, rolling back on failure
 
-**Standalone permission path:** the installer starts its LaunchAgent; after first install, grant Accessibility access:
-- System Settings → Privacy & Security → Accessibility
-- Add `~/.local/bin/Switcheroo.app`
+**Standalone permission path:** the installer starts its LaunchAgent. Follow
+[steps 2–4 above](#3-grant-switcheroo-access) with `~/.local/bin/Switcheroo.app` instead of the Homebrew path.
+If the binary works in Terminal but the LaunchAgent exits at `Starting CGEventTap...`, check access for the app itself.
 
 > **Bundle-id migration (v0.1.x):** The LaunchAgent identity changed from
 > `com.local.switcheroo` to `com.mitchelljphayes.switcheroo`. An existing
-> Accessibility grant is tied to the old bundle id and must be **re-issued
+> permission grant is tied to the old bundle id and must be **re-issued
 > once** after upgrading. `install.sh` detects and cleanly stops the old
 > label; `uninstall.sh` cleans up both. Unrelated `hidutil` mappings are
 > preserved across the migration.
@@ -268,7 +275,7 @@ Function: `f1`-`f12`
 4. Runs them through the remap engine (tap-hold, conditional remaps, chords)
 5. Returns modified events (or suppresses them)
 
-This is the same mechanism used by macOS accessibility tools, screenshot apps, and remote desktop software. It requires Accessibility permission but no special entitlements, kernel extensions, or virtual HID devices.
+This is the same mechanism used by macOS accessibility tools, screenshot apps, and remote desktop software. Switcheroo needs [permission to control input](#3-grant-switcheroo-access), but no kernel extensions or virtual HID devices.
 
 ## Why not Karabiner/kanata?
 

@@ -194,13 +194,18 @@ trap - EXIT
 echo ""
 echo "Done! Switcheroo is running."
 echo ""
-echo "First install only (or after the bundle-id migration): Grant Accessibility access:"
-echo "  System Settings -> Privacy & Security -> Accessibility"
+echo "Grant Switcheroo access in System Settings -> Privacy & Security:"
+macos_version="$(/usr/bin/sw_vers -productVersion)"
+IFS=. read -r major minor patch <<< "$macos_version"
+if (( major > 27 || (major == 27 && ${minor:-0} >= 3) )); then
+  echo "  Open System & App Protection Override."
+elif (( major == 27 )); then
+  echo "  Open Device Control and Data Access."
+else
+  echo "  Open Accessibility."
+fi
 echo "  Add ${APP_DIR}"
-echo "  (Subsequent rebuilds preserve the permission via code signing)"
-echo "  Note: the v0.1.x migration changed the bundle id from com.local.switcheroo"
-echo "  to com.mitchelljphayes.switcheroo, so an existing Accessibility grant must"
-echo "  be re-issued once after upgrade."
+echo "  If remapping stops after an upgrade or rebuild, remove and re-add the app."
 echo ""
 echo "Commands:"
 echo "  Stop:    ${SW_BIN_LAUNCHCTL} bootout gui/$(sw_uid)/${PLIST_NAME}"

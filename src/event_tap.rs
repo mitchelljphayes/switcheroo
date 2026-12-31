@@ -28,9 +28,15 @@ fn post_key_tap(proxy: core_graphics::event::CGEventTapProxy, keycode: KeyCode) 
         return;
     };
 
+    let flags = if keycode.is_function_key() {
+        CGEventFlags::CGEventFlagSecondaryFn
+    } else {
+        CGEventFlags::empty()
+    };
+
     match CGEvent::new_keyboard_event(source.clone(), keycode.0, true) {
         Ok(key_down) => {
-            key_down.set_flags(CGEventFlags::empty());
+            key_down.set_flags(flags);
             key_down.post_from_tap(proxy);
         }
         // Omit the keycode from the log to avoid leaking keystroke content
@@ -39,7 +45,7 @@ fn post_key_tap(proxy: core_graphics::event::CGEventTapProxy, keycode: KeyCode) 
     }
     match CGEvent::new_keyboard_event(source, keycode.0, false) {
         Ok(key_up) => {
-            key_up.set_flags(CGEventFlags::empty());
+            key_up.set_flags(flags);
             key_up.post_from_tap(proxy);
         }
         Err(()) => log::error!("Failed to create synthetic key-up event"),
@@ -127,10 +133,11 @@ pub fn run(engine: Engine) -> Result<(), String> {
         },
     )
     .map_err(|()| {
-        "Failed to create CGEventTap. \
-         Make sure Accessibility is enabled in \
-         System Settings → Privacy & Security → Accessibility"
-            .to_string()
+        let message = "Failed to create CGEventTap. Check Switcheroo access in System Settings → Privacy & Security: \
+                       System & App Protection Override (macOS 27.3+), Device Control and Data Access (27.0–27.2), \
+                       or Accessibility (macOS 26 and earlier).";
+        log::error!("{message}");
+        message.to_string()
     })?;
 
     info!("CGEventTap created successfully");
